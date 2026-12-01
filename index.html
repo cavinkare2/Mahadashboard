@@ -1,0 +1,864 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>September Sales Map</title>
+
+<link rel="stylesheet"
+href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    background:#eef3f8;
+    color:#1e293b;
+    font-family:"Segoe UI",Arial,sans-serif;
+}
+
+header{
+    background:linear-gradient(110deg,#102a43,#0e7490);
+    color:white;
+    padding:24px 30px;
+}
+
+header h1{
+    margin:5px 0;
+    font-size:27px;
+    letter-spacing:-.7px;
+}
+
+header p{
+    margin:5px 0;
+    color:#c5e3ef;
+    font-size:12px;
+}
+
+.eyebrow{
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:2px;
+    color:#a5f3fc;
+}
+
+main{
+    padding:15px;
+}
+
+.toolbar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-wrap:wrap;
+    margin-bottom:12px;
+}
+
+button{
+    border:1px solid #dce4ec;
+    background:white;
+    color:#334155;
+    border-radius:7px;
+    padding:9px 13px;
+    cursor:pointer;
+    font-size:12px;
+    font-weight:650;
+}
+
+button:hover{
+    border-color:#0891b2;
+}
+
+button.active{
+    background:#0e7490;
+    color:white;
+    border-color:#0e7490;
+}
+
+.spacer{
+    flex:1;
+}
+
+.layout{
+    display:grid;
+    grid-template-columns:340px minmax(0,1fr);
+    gap:14px;
+    align-items:start;
+}
+
+#slicers{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:9px;
+    max-height:calc(100vh - 175px);
+    overflow:auto;
+    padding-right:4px;
+}
+
+.slicer{
+    background:white;
+    border:1px solid #dce4ec;
+    border-radius:9px;
+    padding:9px;
+    min-width:0;
+}
+
+.slicer-title{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    font-size:11px;
+    font-weight:750;
+    margin-bottom:7px;
+}
+
+.clear{
+    border:0;
+    padding:2px 4px;
+    font-size:10px;
+    color:#0891b2;
+}
+
+.search{
+    width:100%;
+    border:1px solid #dce4ec;
+    border-radius:5px;
+    padding:7px;
+    font-size:11px;
+    outline:none;
+    background:#f8fafc;
+}
+
+.values{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-top:7px;
+    height:115px;
+    overflow:auto;
+}
+
+.value{
+    border:1px solid transparent;
+    border-radius:4px;
+    background:#f1f5f9;
+    text-align:left;
+    font-size:10px;
+    padding:7px;
+    cursor:pointer;
+    overflow-wrap:anywhere;
+}
+
+.value:hover{
+    background:#dbeafe;
+}
+
+.value.selected{
+    background:#0e7490;
+    color:white;
+}
+
+.value.unavailable{
+    display:none;
+}
+
+.map-panel{
+    background:white;
+    padding:12px;
+    border:1px solid #dce4ec;
+    border-radius:12px;
+    min-width:0;
+    position:sticky;
+    top:12px;
+}
+
+#map{
+    height:calc(100vh - 240px);
+    min-height:450px;
+    border-radius:8px;
+    background:#e2e8f0;
+}
+
+.legend{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    font-size:11px;
+    color:#64748b;
+    margin-top:12px;
+}
+
+.gradient{
+    width:200px;
+    height:9px;
+    border-radius:20px;
+    background:linear-gradient(
+        90deg,#2563eb,#06b6d4,#22c55e,#facc15,#ef4444
+    );
+}
+
+#status{
+    font-size:12px;
+    color:#64748b;
+    margin-bottom:10px;
+}
+
+.range-control{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-size:11px;
+}
+
+input[type=range]{
+    accent-color:#0e7490;
+    width:110px;
+}
+
+.empty{
+    color:#94a3b8;
+    padding:8px;
+    font-size:10px;
+}
+
+@media(max-width:850px){
+
+    .layout{
+        grid-template-columns:1fr;
+    }
+
+    #slicers{
+        grid-template-columns:repeat(3,minmax(0,1fr));
+        max-height:340px;
+    }
+
+    .map-panel{
+        position:static;
+    }
+
+    #map{
+        height:65vh;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+    <div class="eyebrow">
+        SECONDARY SALES / SEPTEMBER 2026
+    </div>
+
+    <h1>Geographical Sales Explorer</h1>
+
+    <p>Explore market concentration by brand, route and product</p>
+
+</header>
+
+<main>
+
+    <div class="toolbar">
+
+        <button class="active"
+                onclick="setMode('sales',this)">
+            Sales density
+        </button>
+
+        <button onclick="setMode('qty',this)">
+            Volume density
+        </button>
+
+        <button onclick="setMode('points',this)">
+            Sales locations
+        </button>
+
+        <div class="spacer"></div>
+
+        <div class="range-control">
+
+            Heat radius
+
+            <input type="range"
+                   id="radius"
+                   min="10"
+                   max="60"
+                   value="28">
+
+            <span id="radiusLabel">28</span>
+
+        </div>
+
+        <button onclick="fitMap()">Fit area</button>
+
+        <button onclick="resetAll()">Reset all slicers</button>
+
+    </div>
+
+    <div id="status">Loading September data...</div>
+
+    <div class="layout">
+
+        <aside id="slicers"></aside>
+
+        <section class="map-panel">
+
+            <div id="map"></div>
+
+            <div class="legend">
+
+                <span>Low density</span>
+
+                <div class="gradient"></div>
+
+                <span>High density</span>
+
+            </div>
+
+        </section>
+
+    </div>
+
+</main>
+
+<script src="data_meta.js"></script>
+<script src="data_part_001.js"></script>
+<script src="data_part_002.js"></script>
+<script src="data_part_003.js"></script>
+<script src="data_part_004.js"></script>
+<script src="data_part_005.js"></script>
+
+<script>
+
+const $ = id => document.getElementById(id);
+
+let rows = [];
+let filtered = [];
+
+let filters = {};
+let selections = {};
+
+let dictionary = {};
+let index = {};
+
+let map = null;
+let heat = null;
+let markers = null;
+
+let points = [];
+
+let mode = 'sales';
+
+let timer = null;
+
+// ============================================================
+// DATA INITIALIZATION
+// ============================================================
+
+function initialize(){
+
+    try{
+
+        if(!window.META || !window.ROWS){
+
+            throw new Error(
+                'Data files are missing. Keep all JS files with index.html.'
+            );
+        }
+
+        rows = window.ROWS;
+
+        dictionary = window.META.dictionary;
+        filters = window.META.filters;
+
+        window.META.columns.forEach((c,i)=>{
+            index[c]=i;
+        });
+
+        Object.keys(filters).forEach(key=>{
+            selections[key]=new Set();
+        });
+
+        createSlicers();
+
+        refreshSlicers();
+
+        if(typeof L==='undefined'){
+
+            $('status').textContent=
+                'Map library unavailable. Check internet connection.';
+
+            return;
+        }
+
+        map=L.map('map',{
+            preferCanvas:true
+        }).setView([22,79],5);
+
+        L.tileLayer(
+            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            {
+                maxZoom:19,
+                attribution:'&copy; OpenStreetMap contributors'
+            }
+        ).addTo(map);
+
+        markers=L.layerGroup().addTo(map);
+
+        $('radius').oninput=()=>{
+
+            $('radiusLabel').textContent=$('radius').value;
+
+            clearTimeout(timer);
+
+            timer=setTimeout(()=>renderMap(false),120);
+        };
+
+        update(true);
+
+    }catch(error){
+
+        $('status').textContent='Error: '+error.message;
+
+        console.error(error);
+    }
+}
+
+// ============================================================
+// FILTER MATCHING
+// ============================================================
+
+function matches(row,except=null){
+
+    for(const key of Object.keys(filters)){
+
+        if(key===except) continue;
+
+        const s=selections[key];
+
+        if(s.size && !s.has(row[index[key]]))
+            return false;
+    }
+
+    return true;
+}
+
+// ============================================================
+// CREATE VISIBLE POWER BI STYLE SLICERS
+// ============================================================
+
+function createSlicers(){
+
+    const container=$('slicers');
+
+    Object.entries(filters).forEach(([key,title])=>{
+
+        const box=document.createElement('div');
+
+        box.className='slicer';
+        box.id='slicer_'+key;
+
+        const heading=document.createElement('div');
+
+        heading.className='slicer-title';
+
+        const label=document.createElement('span');
+
+        label.textContent=title;
+
+        const clear=document.createElement('button');
+
+        clear.className='clear';
+        clear.textContent='Clear';
+
+        clear.onclick=()=>{
+
+            selections[key].clear();
+
+            refreshSlicers();
+            update(true);
+        };
+
+        heading.append(label,clear);
+
+        const search=document.createElement('input');
+
+        search.className='search';
+        search.placeholder='Search...';
+
+        search.oninput=()=>renderSlicer(key);
+
+        const values=document.createElement('div');
+
+        values.className='values';
+
+        box.append(heading,search,values);
+
+        container.appendChild(box);
+
+    });
+}
+
+// ============================================================
+// INTERCONNECTED SLICERS
+// ============================================================
+
+let availableValues={};
+
+function refreshSlicers(){
+
+    const keys=Object.keys(filters);
+
+    availableValues={};
+
+    keys.forEach(key=>{
+        availableValues[key]=new Set();
+    });
+
+    // One pass to calculate compatible values.
+    // Each slicer ignores its own current selection.
+
+    for(const row of rows){
+
+        let failed=null;
+        let count=0;
+
+        for(const key of keys){
+
+            const s=selections[key];
+
+            if(s.size && !s.has(row[index[key]])){
+
+                failed=key;
+                count++;
+
+                if(count>1) break;
+            }
+        }
+
+        if(count===0){
+
+            keys.forEach(key=>{
+
+                availableValues[key].add(
+                    row[index[key]]
+                );
+            });
+
+        }else if(count===1){
+
+            availableValues[failed].add(
+                row[index[failed]]
+            );
+        }
+    }
+
+    keys.forEach(renderSlicer);
+}
+
+function renderSlicer(key){
+
+    const box=$('slicer_'+key);
+
+    const values=box.querySelector('.values');
+
+    const query=box.querySelector('.search')
+                   .value.toLowerCase();
+
+    const selected=selections[key];
+
+    const available=[
+        ...(availableValues[key] || [])
+    ];
+
+    available.sort((a,b)=>
+
+        dictionary[key][a].localeCompare(
+            dictionary[key][b]
+        )
+    );
+
+    values.innerHTML='';
+
+    const fragment=document.createDocumentFragment();
+
+    const matching=available.filter(code=>
+
+        dictionary[key][code]
+            .toLowerCase()
+            .includes(query)
+    );
+
+    // Limit displayed buttons to keep the browser responsive.
+    // Search can find values beyond this limit.
+
+    matching.slice(0,500).forEach(code=>{
+
+        const button=document.createElement('button');
+
+        button.className='value';
+
+        if(selected.has(code))
+            button.classList.add('selected');
+
+        button.textContent=dictionary[key][code];
+
+        button.title=dictionary[key][code];
+
+        button.onclick=()=>{
+
+            if(selected.has(code))
+                selected.delete(code);
+            else
+                selected.add(code);
+
+            refreshSlicers();
+
+            update(true);
+        };
+
+        fragment.appendChild(button);
+
+    });
+
+    values.appendChild(fragment);
+
+    if(!matching.length){
+
+        values.innerHTML=
+            '<div class="empty">No matching values</div>';
+
+    }else if(matching.length>500){
+
+        const note=document.createElement('div');
+
+        note.className='empty';
+
+        note.textContent='Search to see more values';
+
+        values.appendChild(note);
+    }
+}
+
+function resetAll(){
+
+    Object.keys(filters).forEach(key=>{
+
+        selections[key].clear();
+
+        $('slicer_'+key)
+            .querySelector('.search').value='';
+    });
+
+    refreshSlicers();
+
+    update(true);
+}
+
+// ============================================================
+// FILTER MAP DATA
+// ============================================================
+
+function update(fit){
+
+    filtered=rows.filter(row=>matches(row));
+
+    const grouped=new Map();
+
+    for(const row of filtered){
+
+        const lat=row[index.lat];
+        const lng=row[index.Long];
+
+        const key=lat+','+lng;
+
+        if(!grouped.has(key)){
+
+            grouped.set(key,{
+                lat,
+                lng,
+                sales:0,
+                qty:0,
+                routes:new Set()
+            });
+        }
+
+        const p=grouped.get(key);
+
+        p.sales+=row[index['Sales value']];
+        p.qty+=row[index.TotQty];
+
+        p.routes.add(
+            dictionary.RouteName[row[index.RouteName]]
+        );
+    }
+
+    points=[...grouped.values()];
+
+    const sales=points.reduce((s,p)=>s+p.sales,0);
+
+    $('status').textContent=
+
+        points.length.toLocaleString('en-IN')+
+        ' sales locations  |  Selected sales: ₹'+
+        (sales/100000).toFixed(2)+' lakh';
+
+    renderMap(fit);
+}
+
+// ============================================================
+// OPENSTREETMAP HEATMAP
+// ============================================================
+
+function setMode(value,button){
+
+    mode=value;
+
+    document.querySelectorAll('.toolbar button.active')
+        .forEach(b=>b.classList.remove('active'));
+
+    button.classList.add('active');
+
+    renderMap(false);
+}
+
+function renderMap(fit=false){
+
+    if(!map) return;
+
+    if(heat){
+
+        map.removeLayer(heat);
+
+        heat=null;
+    }
+
+    markers.clearLayers();
+
+    const weight=p=>Math.max(
+        0,
+        mode==='qty'?p.qty:p.sales
+    );
+
+    const max=points.reduce(
+        (m,p)=>Math.max(m,weight(p)),1
+    );
+
+    if(mode!=='points' && typeof L.heatLayer==='function'){
+
+        const heatData=points
+
+            .filter(p=>weight(p)>0)
+
+            .map(p=>[
+                p.lat,
+                p.lng,
+                weight(p)/max
+            ]);
+
+        heat=L.heatLayer(
+
+            heatData,
+
+            {
+                radius:Number($('radius').value),
+                blur:22,
+                maxZoom:13,
+                minOpacity:.25,
+                max:1,
+
+                gradient:{
+                    .15:'#2563eb',
+                    .35:'#06b6d4',
+                    .55:'#22c55e',
+                    .75:'#facc15',
+                    1:'#ef4444'
+                }
+            }
+
+        ).addTo(map);
+
+    }else{
+
+        const visible=[...points]
+            .sort((a,b)=>weight(b)-weight(a))
+            .slice(0,15000);
+
+        visible.forEach(p=>{
+
+            const ratio=weight(p)/max;
+
+            const popup=document.createElement('div');
+
+            popup.style.whiteSpace='pre-line';
+
+            popup.textContent=
+
+                'Routes: '+[...p.routes].join(', ')+
+                '\nSales: ₹'+p.sales.toLocaleString('en-IN')+
+                '\nVolume: '+p.qty.toLocaleString('en-IN');
+
+            L.circleMarker(
+
+                [p.lat,p.lng],
+
+                {
+                    radius:3+Math.sqrt(ratio)*12,
+
+                    color:'#ffffff',
+
+                    weight:.5,
+
+                    fillColor:
+                        ratio>.5?'#ef4444':
+                        ratio>.2?'#f59e0b':
+                        '#0891b2',
+
+                    fillOpacity:.8
+                }
+
+            ).bindPopup(popup).addTo(markers);
+
+        });
+    }
+
+    if(fit) fitMap();
+}
+
+function fitMap(){
+
+    if(!map || !points.length) return;
+
+    map.fitBounds(
+
+        L.latLngBounds(
+            points.map(p=>[p.lat,p.lng])
+        ),
+
+        {
+            padding:[30,30],
+            maxZoom:14
+        }
+    );
+}
+
+initialize();
+
+</script>
+
+</body>
+</html>
